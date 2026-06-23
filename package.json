@@ -1,0 +1,38 @@
+{
+  "name": "oss-ready",
+  "version": "0.1.0",
+  "description": "A zero-dependency CLI for auditing repository governance, documentation, security, CI, and contributor readiness.",
+  "type": "module",
+  "bin": {
+    "oss-ready": "./src/cli.js"
+  },
+  "scripts": {
+    "start": "node ./src/cli.js",
+    "test": "node --test",
+    "check": "node ./src/cli.js . --strict"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "open-source",
+    "repository",
+    "audit",
+    "cli",
+    "maintainer"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Zero88362/oss-ready.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Zero88362/oss-ready/issues"
+  },
+  "homepage": "https://github.com/Zero88362/oss-ready#readme",
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ]
+}

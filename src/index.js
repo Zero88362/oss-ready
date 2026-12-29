@@ -95,6 +95,79 @@ const CHECKS = [
     advice: "Add .gitignore so generated files and local secrets are not committed.",
     files: [".gitignore"],
   },
+  {
+    id: "dependency-updates",
+    title: "Automated dependency updates",
+    level: "recommended",
+    weight: 6,
+    advice:
+      "Add Dependabot (.github/dependabot.yml) or Renovate (renovate.json) so dependency and security updates arrive as reviewable pull requests.",
+    files: [
+      ".github/dependabot.yml",
+      ".github/dependabot.yaml",
+      "renovate.json",
+      "renovate.json5",
+      ".renovaterc",
+      ".renovaterc.json",
+      ".github/renovate.json",
+    ],
+  },
+  {
+    id: "codeowners",
+    title: "Code owners",
+    level: "optional",
+    weight: 4,
+    advice:
+      "Add a CODEOWNERS file so pull requests automatically request review from the people responsible for each area.",
+    files: [".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"],
+  },
+  {
+    id: "support",
+    title: "Support guide",
+    level: "optional",
+    weight: 4,
+    advice:
+      "Add SUPPORT.md explaining where users should ask questions and what information to include.",
+    files: ["SUPPORT.md", ".github/SUPPORT.md", "docs/SUPPORT.md"],
+  },
+  {
+    id: "funding",
+    title: "Funding links",
+    level: "optional",
+    weight: 3,
+    advice:
+      "Add .github/FUNDING.yml if the project accepts sponsorships, so supporters can find how to contribute financially.",
+    files: [".github/FUNDING.yml", ".github/FUNDING.yaml"],
+  },
+  {
+    id: "editorconfig",
+    title: "Editor configuration",
+    level: "optional",
+    weight: 3,
+    advice:
+      "Add .editorconfig so contributors' editors share indentation, line endings, and charset settings.",
+    files: [".editorconfig"],
+  },
+  {
+    id: "release-notes",
+    title: "Release notes configuration",
+    level: "optional",
+    weight: 3,
+    advice:
+      "Add .github/release.yml to categorize automatically generated GitHub release notes, or document your release process.",
+    files: [".github/release.yml", ".github/release.yaml"],
+  },
+  {
+    id: "package-metadata",
+    title: "Package metadata",
+    level: "recommended",
+    weight: 6,
+    advice:
+      "Complete package.json metadata (description, license, repository, bugs, homepage, engines, keywords) so registries and users can identify and support the package.",
+    // Only scored when the repository actually ships an npm package.
+    requiresFile: "package.json",
+    packageMetadata: true,
+  },
 ];
 
 async function exists(path) {
@@ -142,7 +215,35 @@ async function hasMatchingFile(root, directory, extensions) {
   }
 }
 
-async function runCheck(root, check) {
+async function runCheck(root, check, packageMetadata) {
+  const base = {
+    id: check.id,
+    title: check.title,
+    level: check.level,
+    weight: check.weight,
+    advice: check.advice,
+  };
+
+  // Conditional checks (e.g. npm metadata) only count toward the score
+  // when the repository has the file they apply to.
+  if (check.requiresFile && !(await exists(join(root, check.requiresFile)))) {
+    return { ...base, applicable: false, passed: false, evidence: null };
+  }
+
+  if (check.packageMetadata) {
+    const complete = Boolean(packageMetadata?.complete);
+    return {
+      ...base,
+      applicable: true,
+      passed: complete,
+      evidence: complete
+        ? "package.json"
+        : packageMetadata?.invalid
+          ? "package.json is not valid JSON"
+          : `package.json missing: ${(packageMetadata?.missing ?? []).join(", ")}`,
+    };
+  }
+
   let evidence = null;
   if (check.files) evidence = await hasAnyFile(root, check.files);
   if (!evidence && check.directories) {
@@ -152,15 +253,7 @@ async function runCheck(root, check) {
     evidence = await hasMatchingFile(root, check.glob, check.extensions);
   }
 
-  return {
-    id: check.id,
-    title: check.title,
-    level: check.level,
-    weight: check.weight,
-    passed: Boolean(evidence),
-    evidence,
-    advice: check.advice,
-  };
+  return { ...base, applicable: true, passed: Boolean(evidence), evidence };
 }
 
 async function inspectPackageMetadata(root) {
@@ -169,7 +262,15 @@ async function inspectPackageMetadata(root) {
 
   try {
     const pkg = JSON.parse(await readFile(packagePath, "utf8"));
-    const fields = ["description", "license", "repository", "bugs", "homepage"];
+    const fields = [
+      "description",
+      "license",
+      "repository",
+      "bugs",
+      "homepage",
+      "engines",
+      "keywords",
+    ];
     const missing = fields.filter((field) => !pkg[field]);
     return {
       present: fields.filter((field) => pkg[field]),
@@ -195,18 +296,22 @@ export async function auditRepository(root) {
     throw new Error(`Repository path does not exist or is not a directory: ${root}`);
   }
 
-  const results = await Promise.all(CHECKS.map((check) => runCheck(root, check)));
-  const earned = results
+  const packageMetadata = await inspectPackageMetadata(root);
+  const results = await Promise.all(
+    CHECKS.map((check) => runCheck(root, check, packageMetadata)),
+  );
+  const applicable = results.filter((result) => result.applicable);
+  const earned = applicable
     .filter((result) => result.passed)
     .reduce((sum, result) => sum + result.weight, 0);
-  const available = results.reduce((sum, result) => sum + result.weight, 0);
-  const score = Math.round((earned / available) * 100);
-  const requiredFailed = results.filter(
+  const available = applicable.reduce((sum, result) => sum + result.weight, 0);
+  const score = available === 0 ? 0 : Math.round((earned / available) * 100);
+  const requiredFailed = applicable.filter(
     (result) => result.level === "required" && !result.passed,
   ).length;
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     repository: {
       name: basename(root),
       path: root,
@@ -214,11 +319,12 @@ export async function auditRepository(root) {
     summary: {
       score,
       grade: grade(score),
-      passed: results.filter((result) => result.passed).length,
-      failed: results.filter((result) => !result.passed).length,
+      passed: applicable.filter((result) => result.passed).length,
+      failed: applicable.filter((result) => !result.passed).length,
+      notApplicable: results.length - applicable.length,
       requiredFailed,
     },
     checks: results,
-    packageMetadata: await inspectPackageMetadata(root),
+    packageMetadata,
   };
 }

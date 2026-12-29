@@ -10,6 +10,10 @@ export function renderPretty(report) {
   ];
 
   for (const check of report.checks) {
+    if (check.applicable === false) {
+      lines.push(`– ${check.title} [${check.level}] — not applicable`);
+      continue;
+    }
     lines.push(
       `${marker(check.passed)} ${check.title} [${check.level}]${
         check.evidence ? ` — ${check.evidence}` : ""
@@ -41,6 +45,10 @@ export function renderMarkdown(report) {
   ];
 
   for (const check of report.checks) {
+    if (check.applicable === false) {
+      lines.push(`| ${check.title} | ${check.level} | Not applicable | — |`);
+      continue;
+    }
     lines.push(
       `| ${check.title} | ${check.level} | ${check.passed ? "Pass" : "Needs work"} | ${
         check.evidence ?? check.advice

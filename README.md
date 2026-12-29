@@ -29,22 +29,46 @@ release, during project setup, or in continuous integration.
 
 ## What it checks
 
-- README and an open-source license
-- contribution, conduct, and security policies
-- automated tests and continuous integration
-- issue and pull request templates
-- changelog and `.gitignore`
-- common package metadata
+| Check | Level | Weight |
+| --- | --- | --- |
+| README | required | 18 |
+| Open-source license | required | 18 |
+| Contribution guide | recommended | 10 |
+| Continuous integration | recommended | 10 |
+| Automated tests | recommended | 10 |
+| Code of conduct | recommended | 8 |
+| Security policy | recommended | 8 |
+| Automated dependency updates (Dependabot/Renovate) | recommended | 6 |
+| Package metadata (`package.json` completeness) | recommended | 6 |
+| Issue templates | optional | 5 |
+| Ignored generated files (`.gitignore`) | optional | 5 |
+| Pull request template | optional | 4 |
+| Changelog | optional | 4 |
+| Code owners (`CODEOWNERS`) | optional | 4 |
+| Support guide (`SUPPORT.md`) | optional | 4 |
+| Funding links (`.github/FUNDING.yml`) | optional | 3 |
+| Editor configuration (`.editorconfig`) | optional | 3 |
+| Release notes configuration (`.github/release.yml`) | optional | 3 |
+
+The package metadata check only counts toward the score when the repository
+has a `package.json`; otherwise it is reported as not applicable.
 
 ## Quick start
 
 Node.js 20 or newer is required.
 
 ```bash
-npx oss-ready .
+npx @zero88362/oss-ready .
 ```
 
-Until the first npm release, clone the repository and run:
+Or install it globally (the installed command is `oss-ready`):
+
+```bash
+npm install --global @zero88362/oss-ready
+oss-ready .
+```
+
+From a clone of this repository:
 
 ```bash
 node ./src/cli.js /path/to/your/repository
@@ -76,16 +100,48 @@ Fail CI when a required check is missing:
 oss-ready . --strict
 ```
 
+Or gate on the overall score:
+
+```bash
+oss-ready . --min-score 80
+```
+
+### Use in GitHub Actions
+
+```yaml
+- uses: actions/setup-node@v4
+  with:
+    node-version: 22
+- run: npx @zero88362/oss-ready . --strict --min-score 80
+```
+
 ## Example output
 
+Auditing this repository itself:
+
 ```text
-OSS readiness: 91/100 (grade A)
-9 passed, 2 need attention
+OSS readiness: 98/100 (grade A)
+17 passed, 1 need attention
 
 ✓ README [required] — README.md
 ✓ Open-source license [required] — LICENSE
-✗ Security policy [recommended]
-  Add SECURITY.md with a private vulnerability-reporting path.
+✓ Contribution guide [recommended] — CONTRIBUTING.md
+✓ Code of conduct [recommended] — CODE_OF_CONDUCT.md
+✓ Security policy [recommended] — SECURITY.md
+✓ Continuous integration [recommended] — .github/workflows/ci.yml
+✓ Automated tests [recommended] — test
+✓ Issue templates [optional] — .github/ISSUE_TEMPLATE
+✓ Pull request template [optional] — .github/PULL_REQUEST_TEMPLATE.md
+✓ Changelog [optional] — CHANGELOG.md
+✓ Ignored generated files [optional] — .gitignore
+✓ Automated dependency updates [recommended] — .github/dependabot.yml
+✓ Code owners [optional] — .github/CODEOWNERS
+✓ Support guide [optional] — SUPPORT.md
+✗ Funding links [optional]
+  Add .github/FUNDING.yml if the project accepts sponsorships, so supporters can find how to contribute financially.
+✓ Editor configuration [optional] — .editorconfig
+✓ Release notes configuration [optional] — .github/release.yml
+✓ Package metadata [recommended] — package.json
 ```
 
 ## Scoring model
@@ -103,9 +159,9 @@ is a prompt for discussion—not a certification and not a measure of code quali
 
 ## Roadmap
 
-- configurable policies and score thresholds
-- deeper package metadata and documentation checks
-- machine-readable rule identifiers and remediation references
+- configurable policies and per-check opt-outs
+- deeper documentation-content checks (not just file presence)
+- remediation references for each check
 - reusable GitHub Actions integration
 
 ## Project status
